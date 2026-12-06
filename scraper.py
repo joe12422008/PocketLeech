@@ -1,83 +1,73 @@
-#test 
 import requests
-from urllib.request import urlopen
 from bs4 import BeautifulSoup
-#page = urlopen("https://pokemmo.shoutwiki.com/wiki/Breeding")
-#oup = BeautifulSoup(page, "html.parser")
+import time 
 
-#with open("test.txt", "w") as file:
-    #file.write(soup.getText())
-#
-#payload = {"page": 2, "count": 25}
-#r = requests.get("https://pokemmo.shoutwiki.com/wiki/EV_Training", params=payload)
-#print(r.urlc)
-
-'''
 S = requests.Session()
 URL = "https://pokemmo.shoutwiki.com/w/api.php"
-
 PARAMS = {
-    "action": "parse",
-    "format": "text",
+    "action": "query",
+    "aplimit": "5",
     "list": "allpages",
-    "apfrom": "EV Training",
-}
-
-R = S.get(url=URL, params=PARAMS)
-DATA = R.text
-
-PAGES = DATA["parse"]["allpages"]
-'''
-import requests
-
-S = requests.Session()
-
-URL = "https://pokemmo.shoutwiki.com/w/api.php"
-
-PARAMS = {
-    "action": "parse",
-    "page": "EV Training",
     "format": "json",
-    "prop" : "text"
-
 }
 
 R = S.get(url=URL, params=PARAMS)
 DATA = R.json()
+PAGES = DATA["query"]["allpages"]
 
 
-
-print("STATUS:", R.status_code)
-print("PREVIEW:", R.text[:300]) # Prints just the first 300 characters
-
-#print(DATA["parse"]["text"])
-
-raw_html = DATA["parse"]["text"]["*"]
-soup = BeautifulSoup(raw_html, "html.parser")
-
-edit_sections = soup.find_all(class_="mw-editsection")
-for tag in edit_sections:
-    tag.decompose()
-
-quick = soup.find(id="toc")
-#print(quick)
-
-toc = soup.find(id="toc") # finding the table of contents to remove 
-if toc != None:
-    toc.decompose()
-
-links = soup.find_all('<a')  #finding links to convert to markdown style links 
-for link in links: 
-    link_text = link.get_text()
-    link.replace_with(f"[[{link_text}]]")
+for p in PAGES:
+    title = p["title"]
 
 
+    PARAMS = {
+        "action": "parse",
+        "page": title,
+        "format": "json",
+        "prop" : "text"
 
-clean_content = soup.get_text() 
+        }
 
-with open("EV_Training.md", "w") as file:
-    file.write(clean_content)
+    page_request = S.get(url=URL, params=PARAMS)
+    page_data = page_request.json()
     
+    if "parse" not in page_data or "text" not in page_data["parse"]:
+        print(f"No data in {title}, skipping")
+        continue
+
+    raw_html = page_data["parse"]["text"]["*"]
+    soup = BeautifulSoup(raw_html, "html.parser")
+
+    edit_sections = soup.find_all(class_="mw-editsection")
+    for tag in edit_sections:
+        tag.decompose()
+
+    toc = soup.find(id="toc") # finding the table of contents to remove 
+    if toc != None:
+        toc.decompose()
+
+    links = soup.find_all('a')  #finding links to convert to markdown style links 
+    for link in links: 
+        link_text = link.get_text().strip()
+        if link_text:
+            link.replace_with(f"[[{link_text}]]")
+        else:
+            link.decompose()
+
+    clean_content = soup.get_text()
+
+
+    safe_title = title.replace("/", "_").replace(":", "_")
+    filepath = f"wiki_data/{safe_title}.md"
+
+    with open(filepath, "w", encoding="utf-8") as file:
+        file.write(clean_content)
+    print(f"saved in {filepath}")
+    time.sleep(1)
+
+
+
+
 
     
 
